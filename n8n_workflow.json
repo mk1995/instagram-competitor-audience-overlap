@@ -1,0 +1,312 @@
+{
+  "name": "Competitor Instagram Following to Verified Emails & Phones (No Login Pipeline)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Competitor Instagram Following → Verified Emails & Phones (No Login / No Cookies)\n\n**2-Step Cookieless Lead-Gen Pipeline:**\n1. Exports who a target competitor or niche brand follows via **Instagram Following List Scraper** (`devil_port369-owner/instagram-following`).\n2. Passes all public handles into **Instagram Email & Phone Contact Extractor** (`devil_port369-owner/instagram-email-phone-scraper-pay-per-result`) with `verify_email: true`.\n3. Filters for profiles that have a verified safe email (`HasSafeEmail === true`) or public phone number.\n4. Appends outreach-ready leads to Google Sheets.\n\n**Setup:**\n- Edit **Set Target Account** with any public Instagram handle (e.g., `glossier`, `sephora`, `gymshark`) and `max_records`.\n- Replace `YOUR_APIFY_TOKEN` in both Apify HTTP nodes.\n\n**Actors Used:**\n- https://apify.com/devil_port369-owner/instagram-following\n- https://apify.com/devil_port369-owner/instagram-email-phone-scraper-pay-per-result",
+        "height": 380,
+        "width": 500,
+        "color": 4
+      },
+      "id": "sticky-ig-3",
+      "name": "Pipeline Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        160,
+        40
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "trigger-manual-3",
+      "name": "Run Manually",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        180,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "target-user",
+              "name": "username",
+              "value": "glossier",
+              "type": "string"
+            },
+            {
+              "id": "target-limit",
+              "name": "max_records",
+              "value": 50,
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "set-target-3",
+      "name": "Set Target Account",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        400,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/devil_port369-owner~instagram-following/run-sync-get-dataset-items",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer YOUR_APIFY_TOKEN"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ username: $json.username, max_records: $json.max_records }) }}",
+        "options": {
+          "timeout": 300000
+        }
+      },
+      "id": "http-ig-following-3",
+      "name": "1. Export Instagram Following List",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        640,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const handles = [...new Set(\n  $input.all()\n    .filter(item => item.json.is_private !== true && item.json.username)\n    .map(item => item.json.username.trim())\n)];\n\nreturn [{ json: { instagram_ids: handles, verify_email: true, handleCount: handles.length } }];"
+      },
+      "id": "code-filter-public-3",
+      "name": "Collect Public Handles",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/devil_port369-owner~instagram-email-phone-scraper-pay-per-result/run-sync-get-dataset-items",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer YOUR_APIFY_TOKEN"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ instagram_ids: $json.instagram_ids, verify_email: true }) }}",
+        "options": {
+          "timeout": 300000
+        }
+      },
+      "id": "http-ig-enrich-3",
+      "name": "2. Extract & Verify Emails + Phones",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1120,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "cond-has-safe-email",
+              "leftValue": "={{ $json.HasSafeEmail }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "cond-has-phone",
+              "leftValue": "={{ $json.contact_phone_number || $json.ExtractedPhones }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "id": "if-has-contact-3",
+      "name": "Has Verified Email or Phone?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1360,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "InstagramLeads",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "username": "={{ $json.username }}",
+            "URL": "={{ $json.URL }}",
+            "full_name": "={{ $json.full_name }}",
+            "SafeEmails": "={{ $json.SafeEmails }}",
+            "public_email": "={{ $json.public_email }}",
+            "contact_phone_number": "={{ $json.contact_phone_number || $json.ExtractedPhones }}",
+            "follower_count": "={{ $json.follower_count }}",
+            "category": "={{ $json.category }}",
+            "city_name": "={{ $json.city_name }}"
+          },
+          "matchingColumns": [
+            "username"
+          ]
+        },
+        "options": {}
+      },
+      "id": "sheets-save-ig-3",
+      "name": "Save Outreach Leads to Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1600,
+        440
+      ]
+    }
+  ],
+  "connections": {
+    "Run Manually": {
+      "main": [
+        [
+          {
+            "node": "Set Target Account",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Target Account": {
+      "main": [
+        [
+          {
+            "node": "1. Export Instagram Following List",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "1. Export Instagram Following List": {
+      "main": [
+        [
+          {
+            "node": "Collect Public Handles",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Collect Public Handles": {
+      "main": [
+        [
+          {
+            "node": "2. Extract & Verify Emails + Phones",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "2. Extract & Verify Emails + Phones": {
+      "main": [
+        [
+          {
+            "node": "Has Verified Email or Phone?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Verified Email or Phone?": {
+      "main": [
+        [
+          {
+            "node": "Save Outreach Leads to Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false,
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": [
+    {
+      "name": "instagram"
+    },
+    {
+      "name": "lead-generation"
+    },
+    {
+      "name": "apify"
+    }
+  ]
+}
